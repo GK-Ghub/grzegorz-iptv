@@ -78,7 +78,7 @@ function Layout({
       await sendDownload(item.url, filename);
       notify('Download request sent to SaveTo ✓', 'success');
     } catch (err) {
-      notify('SaveTo is not reachable. Check its URL in Settings.', 'error');
+      notify('SaveTo is not reachable. Make sure SaveTo is installed and running.', 'error');
     }
   };
 

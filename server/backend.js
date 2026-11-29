@@ -321,8 +321,11 @@ function mountBackend(stack, dataDir) {
   // Umbrel-injected dependency connection vars, then the local default.
   const getSavetoBase = () => {
     if (process.env.SAVETO_URL) return process.env.SAVETO_URL.replace(/\/+$/, '');
-    const host = process.env.APP_GRZEGORZ_SAVETO_SERVER_HOST;
     const port = process.env.APP_GRZEGORZ_SAVETO_SERVER_PORT;
+    const host =
+      process.env.APP_GRZEGORZ_SAVETO_SERVER_HOST ||
+      process.env.APP_GRZEGORZ_SAVETO_SERVER_IP ||
+      process.env.APP_GRZEGORZ_SAVETO_SERVER_HOSTNAME;
     if (host && port) return `http://${host}:${port}`;
     return 'http://localhost:8787';
   };
@@ -397,6 +400,26 @@ function mountBackend(stack, dataDir) {
     }
 
     if (url.startsWith('/icons/') && m === 'GET') return icons.serve(req, res);
+
+    // --- SaveTo diagnostics ---
+    if (url === '/api/saveto/status' && m === 'GET') {
+      const env = {};
+      for (const [k, v] of Object.entries(process.env)) {
+        if (/GRZEGORZ|SAVETO|^APP_/i.test(k)) env[k] = v;
+      }
+      const base = getSavetoBase();
+      fetch(`${base}/api/state`, { signal: AbortSignal.timeout(6000) })
+        .then(async (r) => {
+          let taskCount = null;
+          try {
+            const b = await r.json();
+            taskCount = b.tasks ? b.tasks.length : null;
+          } catch {}
+          json(res, { resolvedUrl: base, reachable: r.ok, status: r.status, taskCount, env });
+        })
+        .catch((e) => json(res, { resolvedUrl: base, reachable: false, error: e.message, env }));
+      return;
+    }
 
     // --- SaveTo proxy (avoids browser CORS / cross-app networking issues) ---
     if (url === '/api/saveto/download' && m === 'POST') {
