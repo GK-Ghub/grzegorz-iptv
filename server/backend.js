@@ -69,9 +69,40 @@ function createPlaylistManager(dataDir) {
           res.pipe(ws);
           ws.on('finish', () => {
             try {
+              const fd = fs.openSync(tmp, 'r');
+              const buf = Buffer.alloc(4096);
+              const n = fs.readSync(fd, buf, 0, 4096, 0);
+              fs.closeSync(fd);
+              const head = buf
+                .toString('utf8', 0, n)
+                .replace(/^\uFEFF/, '')
+                .trim()
+                .toLowerCase();
+              if (!head) {
+                fs.unlinkSync(tmp);
+                reject(new Error('Downloaded playlist is empty'));
+                return;
+              }
+              if (
+                head.startsWith('<!doctype html') ||
+                head.startsWith('<html') ||
+                head.startsWith('<!doctype') ||
+                head.includes('<head')
+              ) {
+                fs.unlinkSync(tmp);
+                reject(
+                  new Error(
+                    'The URL returned a web page (likely behind a login) instead of an M3U playlist'
+                  )
+                );
+                return;
+              }
               fs.renameSync(tmp, filePath);
               resolve();
             } catch (e) {
+              try {
+                fs.unlinkSync(tmp);
+              } catch {}
               reject(e);
             }
           });
@@ -112,6 +143,19 @@ function createPlaylistManager(dataDir) {
     },
 
     saveContent(text) {
+      const head = (text || '')
+        .replace(/^\uFEFF/, '')
+        .trim()
+        .slice(0, 4096)
+        .toLowerCase();
+      if (
+        head.startsWith('<!doctype html') ||
+        head.startsWith('<html') ||
+        head.startsWith('<!doctype') ||
+        head.includes('<head')
+      ) {
+        throw new Error('Uploaded file looks like a web page, not an M3U playlist');
+      }
       fs.writeFileSync(filePath, text, 'utf8');
       writeSource({ source: 'uploaded', updatedAt: Date.now() });
     },
