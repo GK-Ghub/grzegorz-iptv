@@ -21,20 +21,13 @@ function VideoPlayer({ item, onClose }) {
     let hls = null;
     let ts = null;
     let cancelled = false;
-    let step = 0; // current engine attempt
     setPlayError(false);
 
     const isLive = item?.type === 'channel';
     const isHlsUrl = /\.m3u8?($|\?)/i.test(url);
+    const nativeHls = video.canPlayType('application/vnd.apple.mpegurl');
 
-    // Ordered list of engines to try
-    const engines = isHlsUrl
-      ? ['hls', 'native']
-      : isLive
-        ? ['mpegts', 'hls', 'native']
-        : ['native', 'hls', 'mpegts'];
-
-    const cleanupEngines = () => {
+    const cleanup = () => {
       if (hls) {
         try {
           hls.destroy();
@@ -53,70 +46,75 @@ function VideoPlayer({ item, onClose }) {
     };
 
     const tryNative = () => {
-      cleanupEngines();
+      cleanup();
       video.removeAttribute('src');
       video.src = url;
       video.play().catch(() => {});
     };
 
     const tryHls = () => {
-      cleanupEngines();
-      if (!Hls.isSupported()) return fail();
-      hls = new Hls({ enableWorker: true });
-      hls.loadSource(url);
-      hls.attachMedia(video);
-      hls.on(Hls.Events.ERROR, (evt, data) => {
-        if (!data.fatal) return;
-        if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
-          hls.startLoad();
-        } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
-          hls.recoverMediaError();
-        } else {
-          fail();
-        }
-      });
-      video.play().catch(() => {});
-    };
-
-    const tryMpegts = () => {
-      cleanupEngines();
-      if (!mpegts.isSupported()) return fail();
-      try {
-        ts = mpegts.createPlayer({ type: 'mpegts', isLive, url });
-        ts.attachMediaElement(video);
-        ts.on(mpegts.Events.ERROR, () => fail());
-        ts.load();
-        ts.play();
-      } catch (err) {
-        fail();
-      }
-    };
-
-    const startEngine = (name) => {
-      if (name === 'hls') tryHls();
-      else if (name === 'mpegts') tryMpegts();
-      else tryNative();
-    };
-
-    const fail = () => {
-      if (cancelled) return;
-      step++;
-      if (step < engines.length) {
-        startEngine(engines[step]);
+      cleanup();
+      if (Hls.isSupported()) {
+        hls = new Hls({ enableWorker: true });
+        hls.loadSource(url);
+        hls.attachMedia(video);
+        hls.on(Hls.Events.ERROR, (evt, data) => {
+          if (!data.fatal) return;
+          if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+            hls.startLoad();
+          } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+            hls.recoverMediaError();
+          } else {
+            setPlayError(true);
+          }
+        });
+        video.play().catch(() => {});
+      } else if (nativeHls) {
+        // Safari plays HLS natively via the video element
+        video.removeAttribute('src');
+        video.src = url;
+        video.play().catch(() => {});
       } else {
         setPlayError(true);
       }
     };
 
-    // Attach native error handler for fallback
-    const onNativeError = () => {
-      if (cancelled) return;
-      // Only advance if we're currently on the native engine
-      if (engines[step] === 'native') fail();
+    const tryMpegts = () => {
+      cleanup();
+      if (!mpegts.isSupported()) {
+        setPlayError(true);
+        return;
+      }
+      try {
+        ts = mpegts.createPlayer({ type: 'mpegts', isLive, url });
+        ts.attachMediaElement(video);
+        ts.on(mpegts.Events.ERROR, () => {
+          cleanup();
+          setPlayError(true);
+        });
+        ts.load();
+        ts.play();
+      } catch {
+        setPlayError(true);
+      }
     };
-    video.addEventListener('error', onNativeError);
 
-    startEngine(engines[0]);
+    // Pick the right engine for this browser + stream type.
+    // Safari (nativeHls) plays HLS natively — skip mpegts.js there.
+    if (isHlsUrl) {
+      tryHls();
+    } else if (isLive) {
+      if (nativeHls) tryHls();
+      else tryMpegts();
+    } else {
+      tryNative();
+    }
+
+    const onError = () => {
+      if (cancelled) return;
+      setPlayError(true);
+    };
+    video.addEventListener('error', onError);
 
     const onKey = (e) => {
       if (e.key === 'Escape') onClose();
@@ -126,10 +124,10 @@ function VideoPlayer({ item, onClose }) {
 
     return () => {
       cancelled = true;
-      video.removeEventListener('error', onNativeError);
+      video.removeEventListener('error', onError);
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = '';
-      cleanupEngines();
+      cleanup();
       video.pause();
       video.removeAttribute('src');
       video.load();
