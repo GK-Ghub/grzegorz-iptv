@@ -41,8 +41,6 @@ function Layout({
   onSetPlaylistUrl,
   onRefreshPlaylist,
   onRemovePlaylistUrl,
-  saveToUrl,
-  onSaveToUrlChange,
 }) {
   const [selectedItem, setSelectedItem] = useState(null);
   const [seriesView, setSeriesView] = useState(null);
@@ -225,8 +223,6 @@ function Layout({
               onSetPlaylistUrl={onSetPlaylistUrl}
               onRefreshPlaylist={onRefreshPlaylist}
               onRemovePlaylistUrl={onRemovePlaylistUrl}
-              saveToUrl={saveToUrl}
-              onSaveToUrlChange={onSaveToUrlChange}
             />
           ) : error ? (
             <div className="empty-state">

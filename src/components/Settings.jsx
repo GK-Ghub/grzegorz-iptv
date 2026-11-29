@@ -29,12 +29,9 @@ function Settings({
   onSetPlaylistUrl,
   onRefreshPlaylist,
   onRemovePlaylistUrl,
-  saveToUrl,
-  onSaveToUrlChange,
 }) {
   const [scope, setScope] = useState({ channels: true, movies: false, series: false });
   const [urlInput, setUrlInput] = useState(playlistStatus?.url || '');
-  const [savetoInput, setSavetoInput] = useState(saveToUrl || '');
   const fileRef = useRef(null);
 
   const running = syncStatus?.running;
@@ -124,29 +121,14 @@ function Settings({
         </div>
       </div>
 
-      {/* ---- SaveTo URL ---- */}
+      {/* ---- Downloader (SaveTo) ---- */}
       <div className="settings-section">
         <h3>Downloader (SaveTo)</h3>
         <p className="settings-desc">
-          Set the address of your SaveTo download manager. The Save button sends
-          download requests to this service.
+          The Save button sends download requests to the SaveTo download manager
+          through the server. On Umbrel, the connection to SaveTo is configured
+          automatically via the app dependency.
         </p>
-        <div className="url-row">
-          <FaLink className="url-icon" />
-          <input
-            type="text"
-            placeholder="http://localhost:8787"
-            value={savetoInput}
-            onChange={(e) => setSavetoInput(e.target.value)}
-          />
-          <button
-            className="btn btn-primary"
-            onClick={() => onSaveToUrlChange(savetoInput)}
-            disabled={!savetoInput.trim()}
-          >
-            <FaSave /> Save
-          </button>
-        </div>
       </div>
 
       {/* ---- Icons ---- */}

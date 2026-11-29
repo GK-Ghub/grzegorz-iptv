@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Layout from './components/Layout';
 import Toast from './components/Toast';
 import { parseM3U, getUniqueGroups } from './data/parseM3U';
-import { getSaveToUrl, setSaveToUrl as persistSaveToUrl } from './data/downloader';
 import './styles/main.css';
 
 const M3U_FILE_PATH = '/playlist.m3u';
@@ -22,9 +21,8 @@ function App() {
   const [syncStatus, setSyncStatus] = useState(null);
   const syncTimer = useRef(null);
 
-  // Playlist source + SaveTo URL
+  // Playlist source
   const [playlistStatus, setPlaylistStatus] = useState({ source: 'none', size: 0 });
-  const [saveToUrl, setSaveToUrl] = useState(getSaveToUrl());
 
   const notify = useCallback((message, type = 'info') => {
     const id = ++toastId.current;
@@ -137,15 +135,6 @@ function App() {
       notify('Failed to remove URL: ' + e.message, 'error');
     }
   }, [notify, loadPlaylistStatus]);
-
-  const updateSaveToUrl = useCallback(
-    (url) => {
-      persistSaveToUrl(url);
-      setSaveToUrl(getSaveToUrl());
-      notify('SaveTo URL saved ✓', 'success');
-    },
-    [notify]
-  );
 
   // ---- Icon cache ----
   const loadIconMap = useCallback(async () => {
@@ -291,8 +280,6 @@ function App() {
         onSetPlaylistUrl={setPlaylistUrl}
         onRefreshPlaylist={refreshPlaylist}
         onRemovePlaylistUrl={removePlaylistUrl}
-        saveToUrl={saveToUrl}
-        onSaveToUrlChange={updateSaveToUrl}
       />
       <Toast toasts={toasts} />
     </>

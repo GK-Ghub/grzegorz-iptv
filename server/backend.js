@@ -317,6 +317,16 @@ function mountBackend(stack, dataDir) {
       req.on('error', reject);
     });
 
+  // Resolve the SaveTo address: explicit env override first, then the
+  // Umbrel-injected dependency connection vars, then the local default.
+  const getSavetoBase = () => {
+    if (process.env.SAVETO_URL) return process.env.SAVETO_URL.replace(/\/+$/, '');
+    const host = process.env.APP_GRZEGORZ_SAVETO_SERVER_HOST;
+    const port = process.env.APP_GRZEGORZ_SAVETO_SERVER_PORT;
+    if (host && port) return `http://${host}:${port}`;
+    return 'http://localhost:8787';
+  };
+
   stack.use((req, res, next) => {
     const url = (req.url || '').split('?')[0];
     const m = req.method || 'GET';
@@ -387,6 +397,29 @@ function mountBackend(stack, dataDir) {
     }
 
     if (url.startsWith('/icons/') && m === 'GET') return icons.serve(req, res);
+
+    // --- SaveTo proxy (avoids browser CORS / cross-app networking issues) ---
+    if (url === '/api/saveto/download' && m === 'POST') {
+      const savetoBase = getSavetoBase();
+      return readBody(req, 1024 * 1024)
+        .then((buf) =>
+          fetch(`${savetoBase}/api/download`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: buf,
+          })
+            .then(async (sr) => {
+              const text = await sr.text();
+              try {
+                json(res, JSON.parse(text), sr.status);
+              } catch {
+                json(res, { error: 'Invalid response from SaveTo' }, 502);
+              }
+            })
+            .catch((e) => json(res, { error: 'SaveTo unreachable: ' + e.message }, 502))
+        )
+        .catch((e) => json(res, { error: e.message }, 400));
+    }
 
     next();
   });
