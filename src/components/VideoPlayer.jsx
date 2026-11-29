@@ -8,7 +8,10 @@ function VideoPlayer({ item, onClose }) {
   const [copied, setCopied] = useState(false);
   const [playError, setPlayError] = useState(false);
   const url = item?.url || '';
-  const isIOS = /iPad|iPhone|iPod/i.test(navigator.userAgent);
+  // iPadOS 13+ reports as Macintosh, so also detect via touch points
+  const isIOS =
+    /iPad|iPhone|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const vlcUrl = `vlc-x-callback://x-callback-url/stream?url=${encodeURIComponent(url)}`;
 
   useEffect(() => {
