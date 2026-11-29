@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { FaTimes, FaExternalLinkAlt, FaCopy, FaCheck } from 'react-icons/fa';
+import { FaTimes, FaExternalLinkAlt, FaCopy, FaCheck, FaPlay } from 'react-icons/fa';
 import Hls from 'hls.js';
 import mpegts from 'mpegts.js';
 
@@ -8,6 +8,8 @@ function VideoPlayer({ item, onClose }) {
   const [copied, setCopied] = useState(false);
   const [playError, setPlayError] = useState(false);
   const url = item?.url || '';
+  const isIOS = /iPad|iPhone|iPod/i.test(navigator.userAgent);
+  const vlcUrl = `vlc-x-callback://x-callback-url/stream?url=${encodeURIComponent(url)}`;
 
   useEffect(() => {
     const video = videoRef.current;
@@ -156,6 +158,11 @@ function VideoPlayer({ item, onClose }) {
               {copied ? <FaCheck /> : <FaCopy />}
               {copied ? 'Copied' : 'Copy URL'}
             </button>
+            {isIOS && (
+              <a className="btn-icon" href={vlcUrl} title="Play in VLC">
+                <FaPlay /> VLC
+              </a>
+            )}
             <a
               className="btn-icon"
               href={url}
